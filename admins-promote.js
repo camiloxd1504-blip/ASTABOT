@@ -1,0 +1,48 @@
+import { config } from '../config.js';
+
+const promoteCommand = {
+    name: 'promote',
+    alias: ['daradmin', 'promover'],
+    category: 'admins',
+    desc: 'Otorga privilegios de administrador a un usuario mencionado o respondido.',
+    isAdmin: true,
+
+    run: async (conn, m) => {
+        try {
+            const groupMetadata = await conn.groupMetadata(m.chat);
+            const botNumber = conn.user.id.split(':')[0] + '@s.whatsapp.net';
+            const isBotAdmin = groupMetadata.participants.find(p => p.id === botNumber)?.admin;
+
+            if (!isBotAdmin) {
+                return m.reply(`*${config.visuals.emoji2}* El bot no posee rango de Administrador. No puedo otorgar privilegios a otros miembros.\n\n> ¡Solicita el rango si deseas automatizar esta función!`);
+            }
+
+            let targetJid;
+            if (m.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0]) {
+                targetJid = m.message.extendedTextMessage.contextInfo.mentionedJid[0];
+            } else if (m.quoted) {
+                targetJid = m.quoted.key.participant || m.quoted.key.remoteJid;
+            }
+
+            if (!targetJid) {
+                return m.reply(`*${config.visuals.emoji2}* Debes mencionar a alguien o responder a su mensaje para otorgar el ascenso.\n\n> ¡Indica quién será el nuevo Administrador!`);
+            }
+
+            const userToPromote = targetJid.split('@')[0].split(':')[0] + '@s.whatsapp.net';
+            const participants = groupMetadata.participants;
+            const targetData = participants.find(p => p.id === userToPromote);
+
+            if (targetData?.admin) {
+                return m.reply(`*${config.visuals.emoji2}* El usuario seleccionado ya posee el rango de Administrador.\n\n> ¡No es necesario promoverlo de nuevo!`);
+            }
+
+            await conn.groupParticipantsUpdate(m.chat, [userToPromote], 'promote');
+
+
+        } catch (e) {
+            m.reply(`*${config.visuals.emoji2}* Error al ejecutar el ascenso.`);
+        }
+    }
+};
+
+export default promoteCommand;
